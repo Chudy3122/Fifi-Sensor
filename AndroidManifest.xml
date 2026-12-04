@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="pl.fifisensor.dash"
+    android:versionCode="1"
+    android:versionName="0.12">
+    <uses-sdk android:minSdkVersion="10" android:targetSdkVersion="10" />
+    <!-- Odczyt sygnalow auta i autostart. Brak zapisu na CAN, brak internetu. -->
+    <uses-permission android:name="com.ygomi.permission.IVI_CAN_READ" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <application android:label="FifiSensor" android:icon="@drawable/ic_launcher"
+        android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" android:allowBackup="false">
+        <meta-data android:name="ivi.isDistractive"  android:value="false" />
+        <meta-data android:name="ivi.shortcut"       android:value="true" />
+        <meta-data android:name="ivi.audio"          android:value="false" />
+        <meta-data android:name="ivi.autorun"        android:value="false" />
+        <meta-data android:name="ivi.Disclaimer"     android:value="false" />
+        <meta-data android:name="ivi.supportDisplay" android:value="ALL" />
+        <meta-data android:name="ivi.defaultDisplay" android:value="LOWER" />
+        <activity android:name=".MainActivity" android:label="FifiSensor"
+            android:icon="@drawable/ic_launcher" android:screenOrientation="landscape"
+            android:configChanges="uiMode" android:keepScreenOn="true" android:launchMode="singleTask" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <receiver android:name=".BootReceiver" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>
