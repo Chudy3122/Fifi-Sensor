@@ -14,6 +14,14 @@ final class VehicleData {
     static final long PAIR_MS = 50L;
     static final float MAX_RPM = 8192f;
     static final float PSI_TO_BAR = 0.0689476f;
+    /**
+     * Czujnik 19 na ml/min. Pierwsze zalozenie (1:1) dawalo w aucie ok. 1,5 raza wiecej niz komputer
+     * pokladowy, wiec skala 2/3; reszte koryguje uzytkownik w ustawieniach.
+     */
+    static final float FLOW_SCALE = 2f / 3f;
+    static final long SETTLE_MS = 1500L;
+    private int gearCode = -1;
+    private long gearAt;
 
     private final float[] value = new float[LAST + 1];
     private final long[] at = new long[LAST + 1];
@@ -47,11 +55,14 @@ final class VehicleData {
     synchronized void record(int type, float v, long now) {
         if (!valid(type)) return;
         count[type]++;
-        lastEvent = now;
         if (Float.isNaN(v) || Float.isInfinite(v)) {
+            // radio potrafi slac puste odczyty, gdy jego polaczenie z autem stoi: to nie sa dane
+            empty++;
+            lastEmpty = now;
             if (type == 12) pairStep = 0;
             return;
         }
+        lastEvent = now;
         if (type == 17) v *= speedK;          // korekta predkosci z ustawien
         if (at[type] == 0 || v < min[type]) min[type] = v;
         if (at[type] == 0 || v > max[type]) max[type] = v;
@@ -84,9 +95,14 @@ final class VehicleData {
             if (!Frame.ok(pr)) pr = r13;
             // koniec paczki z auta: wszystkie wartosci pochodza z jednej chwili
             float kmh = now - at[17] <= 100L ? value[17] : Float.NaN;
-            trip.onPacket(now, kmh, now - at[19] <= 100L ? value[19] * fuelK : Float.NaN);
+            trip.onPacket(now, kmh, now - at[19] <= 100L ? value[19] * FLOW_SCALE * fuelK : Float.NaN);
             int code = Math.round(get(22, now));
-            if (Frame.ok(pr)) gears.learn(code, pr, kmh, get(23, now));
+            if (code != gearCode) {
+                gearCode = code;
+                gearAt = now;
+            }
+            // po zmianie biegu skrzynia jeszcze przelacza: takie probki psuja nauke
+            if (Frame.ok(pr) && now - gearAt >= SETTLE_MS) gears.learn(code, pr, kmh, get(23, now));
             if (now - at[17] <= 100L) {
                 perf.onSample(now, value[17], get(23, now), pr, now - at[12] <= PAIR_MS ? value[12] : Float.NaN,
                         Math.round(get(22, now)), get(15, now), get(20, now), massKg);
@@ -149,11 +165,11 @@ final class VehicleData {
     synchronized long period() { return gapN == 0 ? 600 : Math.max(200, Math.min(1200, gapSum / gapN)); }
 
     /** Jak czesto auto naprawde podaje dane. */
-    private long lastEvent, linkSince;
-    private int reconnects, sensorsOk, sensorsAll;
+    private long lastEvent, linkSince, lastEmpty;
+    private int reconnects, sensorsOk, sensorsAll, empty;
     private String linkNote = "";
 
-    /** Kiedy przyszlo jakiekolwiek zdarzenie z auta (0 = jeszcze nigdy). */
+    /** Kiedy przyszla prawdziwa wartosc z auta (0 = jeszcze nigdy); puste odczyty sie nie licza. */
     synchronized long lastEvent() { return lastEvent; }
 
     /** Wynik podlaczenia czujnikow. */
@@ -169,6 +185,7 @@ final class VehicleData {
     synchronized String link(long now) {
         return "Czujniki: podłączono " + sensorsOk + " z " + sensorsAll + ", ponownych podłączeń " + reconnects
                 + ", ostatnie dane " + (lastEvent == 0 ? "nigdy" : (now - lastEvent) / 1000 + " s temu")
+                + (empty > 0 ? ", puste odczyty " + empty + " (ostatni " + (now - lastEmpty) / 1000 + " s temu)" : "")
                 + (linkNote.length() > 0 ? ", " + linkNote : "");
     }
 

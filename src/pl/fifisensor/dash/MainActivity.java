@@ -59,6 +59,8 @@ public class MainActivity extends Activity implements SensorEventListener {
 
     /** Po tylu ms bez danych aplikacja podlacza czujniki od nowa. */
     static final long WATCHDOG_MS = 4000L;
+    /** Od trzeciej nieudanej proby czujniki zostaja odlaczone dluzej, zeby radio je naprawde zamknelo. */
+    static final long LONG_PAUSE_MS = 3000L;
     /** Krotka pauza (np. InTouch na chwile zabiera ekran) nie odlacza czujnikow. */
     static final long STOP_DELAY_MS = 5000L;
 
@@ -140,7 +142,7 @@ public class MainActivity extends Activity implements SensorEventListener {
         sensorHandler.postDelayed(new Runnable() {
             @Override
             public void run() { register(again, fails <= 1); }
-        }, again ? 400L : 0L);
+        }, !again ? 0L : fails >= 3 ? LONG_PAUSE_MS : 400L);
     }
 
     private void register(boolean again, boolean newSeries) {

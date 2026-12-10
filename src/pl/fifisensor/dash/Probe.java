@@ -33,7 +33,7 @@ final class Probe {
 
     static String[] run(Context ctx) {
         List<String> out = new ArrayList<String>();
-        out.add("FifiSensor 0.12, tylko odczyt");
+        out.add("FifiSensor 0.13, tylko odczyt");
         out.add("Android " + android.os.Build.VERSION.RELEASE + " / API " + android.os.Build.VERSION.SDK_INT
                 + " / " + android.os.Build.CPU_ABI + " / " + android.os.Build.DISPLAY);
         Runtime r = Runtime.getRuntime();

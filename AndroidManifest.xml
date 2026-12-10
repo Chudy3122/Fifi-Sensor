@@ -2,7 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="pl.fifisensor.dash"
     android:versionCode="1"
-    android:versionName="0.12">
+    android:versionName="0.13">
     <uses-sdk android:minSdkVersion="10" android:targetSdkVersion="10" />
     <!-- Odczyt sygnalow auta i autostart. Brak zapisu na CAN, brak internetu. -->
     <uses-permission android:name="com.ygomi.permission.IVI_CAN_READ" />

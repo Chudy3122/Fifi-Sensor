@@ -34,12 +34,19 @@ public class TripTest {
         for (int i = 0; i < 6; i++) g.learn(18, s * Gears.RATIO[2] * 50, 50, 20);
         check(g.learned() == 1 && g.dirty, "M3 nauczony");
         for (int b = 0; b < 7; b++) check(g.match(s * Gears.RATIO[b] * 40, 40) == b + 1, "D" + (b + 1));
-        check(g.match(s * Gears.RATIO[3] * 1.15f * 40, 40) == 0, "poslizg = samo D");
+        check(g.match(s * (float) Math.sqrt(Gears.RATIO[3] * Gears.RATIO[4]) * 40, 40) == 0, "miedzy biegami = samo D");
+        check(g.match(s * Gears.RATIO[0] * 1.12f * 20, 20) == 1, "D1 mimo poslizgu konwertera");
+        check(g.match(s * Gears.RATIO[2] * 1.10f * 40, 40) == 3, "D3 mimo poslizgu konwertera");
+        check(g.match(s * Gears.RATIO[6] * 1.07f * 90, 90) == 0, "7 i 6 blisko: bez zgadywania");
         g.learn(18, 9000, 50, 20);
         check(Math.abs(g.k[2] - s * Gears.RATIO[2]) < 0.01, "odstajaca probka pominieta");
         g.learn(18, 3000, 50, 100);
         g.learn(30, 3000, 50, 10);
         check(g.n[2] == 6, "pelny gaz i zly bieg pominiete");
+        g.learn(16, s * Gears.RATIO[1] * 30, 30, 20);
+        check(g.n[0] == 0, "M1 z przelozeniem M2 (zmiana biegu) pominiete");
+        g.learn(16, s * Gears.RATIO[0] * 30 * 1.05f, 30, 20);
+        check(g.n[0] == 1, "M1 zgodny z M3 przyjety");
         Gears h = new Gears();
         h.load(g.save());
         check(h.learned() == 1 && Math.abs(h.k[2] - g.k[2]) < 0.001, "zapis");
@@ -54,11 +61,11 @@ public class TripTest {
         Config c = new Config();
         Frame f = new Frame();
         long at = 1000;
-        for (int i = 0; i < 8; i++, at += 500) pack(d, at, 18, 2500, 50, 150);
+        for (int i = 0; i < 10; i++, at += 500) pack(d, at, 18, 2500, 50, 150);   // pierwsze 1,5 s po zmianie biegu bez nauki
         pack(d, at, 4, 2500, 50, 150);
         d.fill(f, c, at + 10);
         check(f.gear.equals("D3"), "D3: " + f.gear);
-        check(Math.abs(f.lph - 9.0f) < 0.01 && Math.abs(f.instL100 - 18f) < 0.05, "spalanie z auta " + f.lph);
+        check(Math.abs(f.lph - 6.0f) < 0.01 && Math.abs(f.instL100 - 12f) < 0.05, "spalanie z auta (skala 2/3) " + f.lph);
         check(f.tripKm > 0.05 && f.gearsLearned == 1, "trasa");
         c.gearD = 0;
         d.fill(f, c, at + 20);
@@ -68,7 +75,7 @@ public class TripTest {
         d.setConfig(c);
         pack(d, at + 500, 4, 2500, 50, 150);
         d.fill(f, c, at + 510);
-        check(Math.abs(f.lph - 9.9f) < 0.01, "korekta spalania");
+        check(Math.abs(f.lph - 6.6f) < 0.01, "korekta spalania");
         // animacja obrotow
         Ui.Anim an = new Ui.Anim();
         check(!Frame.ok(an.at(0)), "pusta");
@@ -97,6 +104,11 @@ public class TripTest {
         lk.record(17, 50, 23500);
         lk.fill(lf, lc, 23600);
         check(lf.anyData && !lf.linking && lk.lastEvent() == 23500, "dane plyna");
+        lk.record(17, Float.NaN, 30000);
+        lk.record(32, Float.NaN, 30010);
+        lk.fill(lf, lc, 30100);
+        check(lk.lastEvent() == 23500 && !lf.anyData, "puste odczyty to nie dane: straznik ma podlaczyc od nowa");
+        check(lk.link(30100).contains("puste odczyty 2"), "puste odczyty widac w INFO");
         System.out.println("OK: " + n + " sprawdzen");
     }
 

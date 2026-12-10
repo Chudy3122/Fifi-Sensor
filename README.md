@@ -6,7 +6,7 @@ już dostaje z auta. Nie trzeba podłączać OBD ani żadnych dodatkowych urząd
 
 ![Ekran główny](docs/zrzuty/jazda.png)
 
-**Aktualna wersja: 0.12.** Gotowy plik do instalacji: [dist/fifisensor.epk](dist/fifisensor.epk).
+**Aktualna wersja: 0.13.** Gotowy plik do instalacji: [dist/fifisensor.epk](dist/fifisensor.epk).
 
 Autor: Mateusz "Chudy" Chudaś
 
@@ -182,7 +182,7 @@ Sprawdzone w aucie i w dokumentacji. Tych wartości aplikacja nie pokaże, bo ra
 
 - **Prawdziwe obroty silnika.** Czujnik zwraca 0, więc obroty są wyliczane z mocy i momentu.
 - **Temperatura skrzyni biegów (ATF).** Jest tylko w sterowniku skrzyni, dostępna przez OBD.
-- **Napięcie akumulatora.** Wersja 0.12 ma w INFO test, który sprawdza, czy radio gdzieś je udostępnia.
+- **Napięcie akumulatora.** Sprawdzone w wersji 0.12: Android w radiu podaje 0 mV, a system nie ma innego odczytu.
 - **Ciśnienie oleju.** W tym aucie czujnik nie podaje danych.
 
 ## Bezpieczeństwo
