@@ -27,22 +27,34 @@ import java.util.Locale;
  * Szuka, czy system ma zrodlo danych, ktorego nie widac w SensorManager (np. temperature skrzyni).
  */
 final class Probe {
-    private static final int WIDTH = 92;
+    static final int WIDTH = 92;
+    static final String VERSION = "0.15";
 
     private Probe() { }
 
     static String[] run(Context ctx) {
         List<String> out = new ArrayList<String>();
-        out.add("FifiSensor 0.13, tylko odczyt");
+        out.add("--- Test radia (FifiSensor " + VERSION + ", tylko odczyt)");
         out.add("Android " + android.os.Build.VERSION.RELEASE + " / API " + android.os.Build.VERSION.SDK_INT
                 + " / " + android.os.Build.CPU_ABI + " / " + android.os.Build.DISPLAY);
         Runtime r = Runtime.getRuntime();
         out.add("Pamięć aplikacji: " + (r.totalMemory() - r.freeMemory()) / 1024 + " z " + r.maxMemory() / 1024 + " kB");
         wrap(out, "Czujniki spoza listy 12-53: ", MainActivity.otherSensors, 4);
+        system(ctx, out);
+        sensors(ctx, out);
         out.add("Su: " + exists("/system/xbin/su") + exists("/system/bin/su") + " (tylko sprawdzenie, czy plik jest)");
         hal(out);
         power(ctx, out);
         location(ctx, out);
+        running(ctx, out);
+        out.add("--- Urządzenia wejścia (przyciski, dotyk)");
+        grep("/proc/bus/input/devices", out, new String[] {"name="}, 12);
+        out.add("--- Pamięć masowa i USB");
+        out.add("  stan: " + android.os.Environment.getExternalStorageState() + ", katalog "
+                + android.os.Environment.getExternalStorageDirectory());
+        list("/mnt", out, null, 3);
+        grep("/proc/mounts", out, new String[] {"vfat", "usb", "sd", "fuse"}, 6);
+        props(out);
         out.add("--- Sieć");
         lines("/proc/net/dev", out, 6, 2, null);
         out.add("--- /dev");
@@ -59,6 +71,136 @@ final class Probe {
         packages(ctx, out);
         out.add("--- Koniec testu");
         return out.toArray(new String[out.size()]);
+    }
+
+    /** Zegary, sprzet i ekran radia. */
+    private static void system(Context ctx, List<String> out) {
+        out.add("--- System radia");
+        long up = android.os.SystemClock.uptimeMillis(), real = android.os.SystemClock.elapsedRealtime();
+        out.add("  od startu radia " + real / 60000 + " min, w tym uśpienia " + (real - up) / 60000 + " min; zegar radia "
+                + new java.util.Date().toLocaleString() + ", strefa " + java.util.TimeZone.getDefault().getID());
+        wrap(out, "  sprzęt: ", android.os.Build.MANUFACTURER + " / " + android.os.Build.BRAND + " / " + android.os.Build.MODEL
+                + " / " + android.os.Build.DEVICE + " / " + android.os.Build.PRODUCT + " / " + android.os.Build.HARDWARE
+                + " / płyta " + android.os.Build.BOARD + " / " + android.os.Build.TYPE + " " + android.os.Build.TAGS, 2);
+        wrap(out, "  build: ", android.os.Build.FINGERPRINT + "  inc " + android.os.Build.VERSION.INCREMENTAL, 2);
+        wrap(out, "  jądro: ", first(new File("/proc/version")) + "", 2);
+        StringBuilder cpu = new StringBuilder();
+        int cores = 0;
+        BufferedReader r = null;
+        try {
+            r = new BufferedReader(new FileReader("/proc/cpuinfo"));
+            String s;
+            while ((s = r.readLine()) != null) {
+                if (s.startsWith("processor")) cores++;
+                else if (cores == 1 && (s.startsWith("model name") || s.startsWith("cpu MHz"))) cpu.append(s.substring(s.indexOf(':') + 1).trim()).append(", ");
+            }
+        } catch (IOException e) {
+            cpu.append("niedostępne ");
+        } finally {
+            close(r);
+        }
+        out.add("  procesor: " + cpu + "rdzeni " + cores + "; obciążenie " + first(new File("/proc/loadavg")));
+        StringBuilder mem = new StringBuilder();
+        try {
+            r = new BufferedReader(new FileReader("/proc/meminfo"));
+            String s;
+            while ((s = r.readLine()) != null) {
+                if (s.startsWith("MemTotal") || s.startsWith("MemFree") || s.startsWith("Cached") || s.startsWith("SwapTotal")) {
+                    mem.append(s.replaceAll("\\s+", " ")).append("; ");
+                }
+            }
+        } catch (IOException e) {
+            mem.append("niedostępne");
+        } finally {
+            close(r);
+        }
+        out.add("  pamięć: " + mem);
+        android.util.DisplayMetrics dm = ctx.getResources().getDisplayMetrics();
+        out.add("  ekran: " + dm.widthPixels + "x" + dm.heightPixels + ", gęstość " + dm.density + ", dpi " + dm.densityDpi
+                + "; język " + java.util.Locale.getDefault());
+        try {
+            PackageInfo me = ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0);
+            out.add("  aplikacja: wersja " + me.versionName + " (" + me.versionCode + "), zainstalowana "
+                    + new java.util.Date(me.lastUpdateTime).toLocaleString() + ", proces " + android.os.Process.myPid()
+                    + ", wątków " + Thread.activeCount());
+        } catch (Exception e) {
+            out.add("  aplikacja: " + e.getClass().getSimpleName());
+        }
+    }
+
+    /** Opis czujnikow z systemu: producent, wersja, zakres, rozdzielczosc (pomaga zgadnac jednostki). */
+    private static void sensors(Context ctx, List<String> out) {
+        out.add("--- Opis czujników (system)");
+        try {
+            android.hardware.SensorManager sm = (android.hardware.SensorManager) ctx.getSystemService(Context.SENSOR_SERVICE);
+            List<android.hardware.Sensor> all = sm.getSensorList(android.hardware.Sensor.TYPE_ALL);
+            String vendor = null;
+            for (android.hardware.Sensor s : all) {
+                String v = s.getVendor() + " v" + s.getVersion();
+                if (!v.equals(vendor)) {
+                    out.add("  producent: " + v);
+                    vendor = v;
+                }
+                String n = s.getName();
+                if (n.startsWith("VS_ID_")) n = n.substring(6);
+                if (n.length() > 26) n = n.substring(0, 26);
+                out.add("  " + s.getType() + " " + n + "  zakres " + s.getMaximumRange() + "  rozdz. " + s.getResolution()
+                        + "  pobór " + s.getPower() + " mA  min.odstęp " + s.getMinDelay() + " us");
+            }
+        } catch (RuntimeException e) {
+            out.add("  niedostępne: " + e.getClass().getSimpleName());
+        }
+    }
+
+    /** Dzialajace procesy i uslugi: przy braku danych widac, czy usluga pojazdu zyje. */
+    private static void running(Context ctx, List<String> out) {
+        out.add("--- Działające procesy");
+        try {
+            android.app.ActivityManager am = (android.app.ActivityManager) ctx.getSystemService(Context.ACTIVITY_SERVICE);
+            StringBuilder b = new StringBuilder();
+            List<android.app.ActivityManager.RunningAppProcessInfo> ps = am.getRunningAppProcesses();
+            if (ps != null) for (android.app.ActivityManager.RunningAppProcessInfo x : ps) b.append(x.processName).append("  ");
+            wrap(out, "  ", b.toString(), 8);
+            out.add("--- Działające usługi");
+            b.setLength(0);
+            List<android.app.ActivityManager.RunningServiceInfo> ss = am.getRunningServices(80);
+            if (ss != null) {
+                for (android.app.ActivityManager.RunningServiceInfo x : ss) {
+                    b.append(x.service.getPackageName().replace("com.", "")).append('/').append(tail(x.service.getClassName()))
+                            .append(x.started ? "" : "(pow.)").append("  ");
+                }
+            }
+            wrap(out, "  ", b.toString(), 10);
+            android.app.ActivityManager.MemoryInfo mi = new android.app.ActivityManager.MemoryInfo();
+            am.getMemoryInfo(mi);
+            out.add("  wolna pamięć systemu " + mi.availMem / 1048576 + " MB, mało pamięci: " + mi.lowMemory);
+        } catch (RuntimeException e) {
+            out.add("  niedostępne: " + e.getClass().getSimpleName());
+        }
+    }
+
+    /** Ustawienia systemu z build.prop; bez numerow seryjnych i adresow. */
+    private static void props(List<String> out) {
+        out.add("--- Właściwości systemu (build.prop)");
+        StringBuilder b = new StringBuilder();
+        BufferedReader r = null;
+        try {
+            r = new BufferedReader(new FileReader("/system/build.prop"));
+            String s;
+            while ((s = r.readLine()) != null) {
+                s = s.trim();
+                String u = s.toLowerCase(Locale.US);
+                if (s.length() == 0 || s.startsWith("#") || u.contains("serial") || u.contains("vin") || u.contains("imei")
+                        || u.contains("addr") || u.contains("mac") || u.contains("key")) continue;
+                if (u.startsWith("ro.build.") && !u.startsWith("ro.build.display") && !u.startsWith("ro.build.version.release")) continue;
+                b.append(s).append("  ");
+            }
+        } catch (IOException e) {
+            b.append("niedostępne: ").append(e.getClass().getSimpleName());
+        } finally {
+            close(r);
+        }
+        wrap(out, "  ", b.toString(), 16);
     }
 
     /** Nazwy w bibliotece czujnikow: to ona zamienia ramki CAN na czujniki. */
@@ -161,6 +303,27 @@ final class Probe {
         try {
             LocationManager lm = (LocationManager) ctx.getSystemService(Context.LOCATION_SERVICE);
             out.add("  położenie: " + (lm == null ? "brak usługi" : "dostawcy " + lm.getAllProviders()));
+            if (lm != null) {
+                for (String n : lm.getAllProviders()) {
+                    StringBuilder b = new StringBuilder("    " + n + ": ");
+                    try {
+                        android.location.LocationProvider lp = lm.getProvider(n);
+                        b.append("włączony ").append(lm.isProviderEnabled(n));
+                        if (lp != null) {
+                            b.append(", satelity ").append(lp.requiresSatellite()).append(", sieć ").append(lp.requiresNetwork())
+                                    .append(", prędkość ").append(lp.supportsSpeed()).append(", wysokość ").append(lp.supportsAltitude())
+                                    .append(", dokładność ").append(lp.getAccuracy());
+                        }
+                        android.location.Location l = lm.getLastKnownLocation(n);
+                        b.append(l == null ? ", brak ostatniej pozycji" : ", ostatnia pozycja jest" + (l.hasSpeed() ? " z prędkością" : ""));
+                    } catch (SecurityException e) {
+                        b.append(" (bez uprawnienia do pozycji)");
+                    } catch (RuntimeException e) {
+                        b.append(" ").append(e.getClass().getSimpleName());
+                    }
+                    out.add(b.toString());
+                }
+            }
         } catch (RuntimeException e) {
             out.add("  położenie: niedostępne (" + e.getClass().getSimpleName() + ")");
         }
@@ -225,7 +388,7 @@ final class Probe {
 
     private static String exists(String path) { return new File(path).exists() ? path + " jest " : path + " brak "; }
 
-    private static void wrap(List<String> out, String head, String s, int maxLines) {
+    static void wrap(List<String> out, String head, String s, int maxLines) {
         s = head + (s.trim().length() == 0 ? "brak" : s.trim());
         for (int n = 0; s.length() > 0 && n < maxLines; n++) {
             int cut = Math.min(s.length(), WIDTH);

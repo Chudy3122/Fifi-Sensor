@@ -6,7 +6,7 @@ już dostaje z auta. Nie trzeba podłączać OBD ani żadnych dodatkowych urząd
 
 ![Ekran główny](docs/zrzuty/jazda.png)
 
-**Aktualna wersja: 0.13.** Gotowy plik do instalacji: [dist/fifisensor.epk](dist/fifisensor.epk).
+**Aktualna wersja: 0.15.** Gotowy plik do instalacji: [dist/fifisensor.epk](dist/fifisensor.epk).
 
 Autor: Mateusz "Chudy" Chudaś
 

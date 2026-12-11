@@ -109,6 +109,19 @@ public class TripTest {
         lk.fill(lf, lc, 30100);
         check(lk.lastEvent() == 23500 && !lf.anyData, "puste odczyty to nie dane: straznik ma podlaczyc od nowa");
         check(lk.link(30100).contains("puste odczyty 2"), "puste odczyty widac w INFO");
+        check(lk.coreAt() == 23500, "straznik patrzy na predkosc i moc");
+        lk.setName(17, "VS_ID_VEHICLE_SPEED");
+        lk.raw(17, new float[] {50, 0, 0}, 3, 1000000000L, 23500);
+        lk.raw(17, new float[] {51, 0, 0}, 3, 1606000000L, 24100);
+        java.util.List<String> tab = new java.util.ArrayList<String>();
+        lk.table(tab, 24200);
+        String sp = null;
+        for (String row : tab) if (row.contains("VEHICLE_SPEED")) sp = row;
+        check(sp != null && sp.contains("[51 0 0] a3 606ms") && sp.length() < 92, "tabela czujnikow: " + sp);
+        check(lk.fuelInfo(24200).startsWith("Spalanie: surowe 19=-") && lk.gearInfo().contains("1:-/0"), "spalanie i biegi w INFO");
+        lk.record(37, 33, 30200);
+        check(lk.coreAt() == 23500, "same opony to nie polaczenie z autem");
+        check(lk.sensor(1, 30300)[6].startsWith("puste"), "w czujnikach widac puste odczyty: " + lk.sensor(1, 30300)[6]);
         System.out.println("OK: " + n + " sprawdzen");
     }
 

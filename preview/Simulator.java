@@ -209,7 +209,7 @@ public class Simulator extends JPanel implements Ui.Host {
 
     @Override
     public String[] systemInfo() {
-        return new String[] {"FifiSensor 0.13, symulator", "W aucie: wersja systemu, sieć, porty, czujniki spoza listy."};
+        return new String[] {"FifiSensor 0.15, symulator", "W aucie: wersja systemu, sieć, porty, czujniki spoza listy."};
     }
 
     @Override
@@ -266,7 +266,7 @@ public class Simulator extends JPanel implements Ui.Host {
     }
 
     private static void window(final Simulator s) {
-        JFrame f = new JFrame("FifiSensor 0.13 - symulator (dane zmyślone)");
+        JFrame f = new JFrame("FifiSensor 0.15 - symulator (dane zmyślone)");
         f.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         JPanel bar = new JPanel();
         bar.setBackground(new Color(0x2A2C34));

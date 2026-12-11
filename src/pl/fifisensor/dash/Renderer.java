@@ -732,7 +732,29 @@ final class Renderer {
         }
         button(c, 214, 428, 296, 466, "<", 28);
         button(c, 314, 428, 396, 466, ">", 28);
-        t(c, "strona " + (page + 1) + " / " + infoPages(s.length), 412, 454, 18, LABEL, Paint.Align.LEFT);
+        t(c, (page + 1) + " / " + infoPages(s.length), 412, 442, 18, LABEL, Paint.Align.LEFT);
+        tf(c, section(s, from), 412, 462, 13, 176, LABEL, Paint.Align.LEFT);
+        button(c, 596, 428, 778, 466, "NASTĘPNY DZIAŁ", 19);
+    }
+
+    /** Nazwa dzialu, w ktorym zaczyna sie strona. */
+    static String section(String[] s, int from) {
+        for (int i = Math.min(from, s.length - 1); i >= 0; i--) {
+            if (s[i].startsWith("---")) {
+                String n = s[i].substring(3).trim();
+                int p = n.indexOf(" (");
+                return p > 0 ? n.substring(0, p) : n;
+            }
+        }
+        return "Połączenie z autem";
+    }
+
+    static int infoPageOf(int line) { return line < INFO_FIRST ? 0 : 1 + (line - INFO_FIRST) / INFO_ROWS; }
+
+    /** Strona z poczatkiem nastepnego dzialu; po ostatnim wraca na pierwsza. */
+    static int nextSection(String[] s, int page) {
+        for (int i = 0; i < s.length; i++) if (s[i].startsWith("---") && infoPageOf(i) > page) return infoPageOf(i);
+        return 0;
     }
 
     static final int INFO_FIRST = 14, INFO_ROWS = 20;

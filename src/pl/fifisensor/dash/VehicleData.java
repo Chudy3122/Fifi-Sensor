@@ -27,6 +27,12 @@ final class VehicleData {
     private final long[] at = new long[LAST + 1];
     private final int[] count = new int[LAST + 1];
     private final String[] name = new String[LAST + 1];
+    private final int[] emptyN = new int[LAST + 1];
+    // surowe zdarzenia do INFO: wszystkie liczby, dokladnosc, znacznik czasu radia
+    private final float[][] rawV = new float[LAST + 1][];
+    private final int[] rawLen = new int[LAST + 1], rawAcc = new int[LAST + 1];
+    private final long[] rawTs = new long[LAST + 1], rawDts = new long[LAST + 1];
+    private final long[] firstAt = new long[LAST + 1], arriveAt = new long[LAST + 1];
 
     private float pairTorque;
     private long pairAt;
@@ -58,6 +64,7 @@ final class VehicleData {
         if (Float.isNaN(v) || Float.isInfinite(v)) {
             // radio potrafi slac puste odczyty, gdy jego polaczenie z autem stoi: to nie sa dane
             empty++;
+            emptyN[type]++;
             lastEmpty = now;
             if (type == 12) pairStep = 0;
             return;
@@ -148,6 +155,63 @@ final class VehicleData {
 
     synchronized void clearTimes() { perf.clearTimes(); }
 
+    /** Surowe zdarzenie tylko do podgladu w INFO. */
+    synchronized void raw(int type, float[] v, int acc, long ts, long now) {
+        if (!valid(type) || v == null) return;
+        if (rawV[type] == null) rawV[type] = new float[3];
+        for (int i = 0; i < 3; i++) rawV[type][i] = i < v.length ? v[i] : 0f;
+        rawLen[type] = v.length;
+        rawAcc[type] = acc;
+        if (rawTs[type] != 0 && ts != 0) rawDts[type] = ts - rawTs[type];
+        rawTs[type] = ts;
+        if (firstAt[type] == 0) firstAt[type] = now;
+        arriveAt[type] = now;
+    }
+
+    /** Czujniki na zywo: dobre/puste, tempo, wiek, surowe liczby, dokladnosc, odstep wg zegara radia. */
+    synchronized void table(java.util.List<String> out, long now) {
+        out.add("  nr nazwa  dobre/puste  zdarzeń/s  ostatnie  [surowe] dokł. odstęp radia");
+        for (int t = FIRST; t <= LAST; t++) {
+            if (!exists(t)) continue;
+            String n = name[t] == null ? "?" : name[t];
+            if (n.startsWith("VS_ID_")) n = n.substring(6);
+            if (n.length() > 22) n = n.substring(0, 22);
+            StringBuilder b = new StringBuilder("  ").append(t).append(' ').append(n).append("  ")
+                    .append(count[t] - emptyN[t]).append('/').append(emptyN[t]);
+            long span = arriveAt[t] - firstAt[t];
+            b.append("  ").append(span > 0 ? Math.round(count[t] * 10000.0 / span) / 10.0 + "/s" : "-")
+                    .append("  ").append(arriveAt[t] == 0 ? "nigdy" : (now - arriveAt[t]) / 1000 + "s");
+            if (rawV[t] != null) {
+                b.append("  [");
+                for (int i = 0; i < Math.min(3, rawLen[t]); i++) b.append(i > 0 ? " " : "").append(raw(rawV[t][i]));
+                b.append("] a").append(rawAcc[t]).append(' ').append(rawDts[t] / 1000000).append("ms");
+            }
+            out.add(b.toString());
+        }
+    }
+
+    /** Spalanie: surowe czujniki auta obok wyliczen aplikacji (do kalibracji). */
+    synchronized String fuelInfo(long now) {
+        return "Spalanie: surowe 19=" + rawOf(19, now) + " 29=" + rawOf(29, now) + " 30=" + rawOf(30, now)
+                + " 31=" + rawOf(31, now) + "; trasa " + Math.round(trip.km() * 10) / 10f + " km, "
+                + Math.round(trip.liters() * 100) / 100f + " l, średnio "
+                + (Frame.ok(trip.average()) ? Math.round(trip.average() * 10) / 10f + "" : "-") + " l/100; skala "
+                + Math.round(FLOW_SCALE * fuelK * 1000) / 1000f + " (2/3 x korekta)";
+    }
+
+    /** Nauczone biegi: obr./km/h i liczba probek. */
+    synchronized String gearInfo() {
+        StringBuilder b = new StringBuilder("Biegi (obr. na km/h / próbek): ");
+        for (int g = 0; g < 7; g++) {
+            b.append(g + 1).append(':').append(gears.n[g] == 0 ? "-" : String.valueOf(Math.round(gears.k[g] * 10) / 10f))
+                    .append('/').append(gears.n[g]).append("  ");
+        }
+        float e = gears.expected(4);
+        return b.append("skala 1:1 ").append(Frame.ok(e) ? String.valueOf(Math.round(e * 10) / 10f) : "-").toString();
+    }
+
+    private String rawOf(int t, long now) { return at[t] == 0 ? "-" : raw(value[t]) + (now - at[t] > STALE_MS ? "(stare)" : ""); }
+
     /** Ile liczb niesie czujnik; wiecej niz 1 moze kryc dodatkowe dane. */
     synchronized void setExtra(int type, int w, float second) {
         if (!valid(type)) return;
@@ -172,6 +236,12 @@ final class VehicleData {
     /** Kiedy przyszla prawdziwa wartosc z auta (0 = jeszcze nigdy); puste odczyty sie nie licza. */
     synchronized long lastEvent() { return lastEvent; }
 
+    /**
+     * Kiedy przyszla prawdziwa predkosc albo moc (0 = nigdy). Po tym straznik poznaje, ze polaczenie z autem dziala:
+     * pojedyncze czujniki (np. opony) potrafia dzialac, gdy reszta stoi.
+     */
+    synchronized long coreAt() { return Math.max(at[17], at[32]); }
+
     /** Wynik podlaczenia czujnikow. */
     synchronized void linked(int ok, int all, long now, boolean again, boolean newSeries) {
         sensorsOk = ok;
@@ -185,9 +255,12 @@ final class VehicleData {
     synchronized String link(long now) {
         return "Czujniki: podłączono " + sensorsOk + " z " + sensorsAll + ", ponownych podłączeń " + reconnects
                 + ", ostatnie dane " + (lastEvent == 0 ? "nigdy" : (now - lastEvent) / 1000 + " s temu")
+                + ", prędkość " + ago(at[17], now) + ", moc " + ago(at[32], now)
                 + (empty > 0 ? ", puste odczyty " + empty + " (ostatni " + (now - lastEmpty) / 1000 + " s temu)" : "")
                 + (linkNote.length() > 0 ? ", " + linkNote : "");
     }
+
+    private static String ago(long t, long now) { return t == 0 ? "nigdy" : (now - t) / 1000 + " s temu"; }
 
     synchronized String rate() {
         return gapN == 0 ? "Dane z auta: brak paczek" : "Dane z auta: średnio co " + gapSum / gapN + " ms, najdłużej " + gapMax
@@ -321,7 +394,7 @@ final class VehicleData {
             if (n.startsWith("VS_ID_")) n = n.substring(6);
             if (n.length() > 25) n = n.substring(0, 25);
             boolean has = at[t] > 0;
-            String note = !has ? "brak danych" : now - at[t] > STALE_MS ? "stare"
+            String note = !has ? (emptyN[t] > 0 ? "puste " + emptyN[t] : "brak danych") : now - at[t] > STALE_MS ? "stare"
                     : width[t] > 1 ? "x" + width[t] + ": " + raw(extra[t]) : "";
             return new String[] {String.valueOf(t), n, has ? raw(value[t]) : "-", has ? raw(min[t]) : "-",
                 has ? raw(max[t]) : "-", String.valueOf(count[t]), note};

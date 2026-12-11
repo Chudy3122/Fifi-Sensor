@@ -62,7 +62,7 @@ public class Preview {
             public String loadText(String k) { return ""; }
 
                     @Override
-                    public String[] systemInfo() { return new String[] {"FifiSensor 0.13, tylko odczyt", "Autostart: sygnałów startu systemu 4", "Android 2.3.7 / API 10"}; }
+                    public String[] systemInfo() { return new String[] {"FifiSensor 0.15, tylko odczyt", "Autostart: sygnałów startu systemu 4", "Android 2.3.7 / API 10"}; }
 
                     @Override
                     public void startProbe() { }
@@ -116,7 +116,7 @@ public class Preview {
             public String loadText(String k) { return ""; }
 
             @Override
-            public String[] systemInfo() { return new String[] {"FifiSensor 0.13, tylko odczyt", "Autostart: sygnałów startu systemu 4", "Android 2.3.7 / API 10"}; }
+            public String[] systemInfo() { return new String[] {"FifiSensor 0.15, tylko odczyt", "Autostart: sygnałów startu systemu 4", "Android 2.3.7 / API 10"}; }
 
                     @Override
                     public void startProbe() { }

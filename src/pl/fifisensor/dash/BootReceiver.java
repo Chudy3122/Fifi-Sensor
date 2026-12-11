@@ -14,6 +14,8 @@ import android.os.SystemClock;
  */
 public class BootReceiver extends BroadcastReceiver {
     static final String LAUNCH = "pl.fifisensor.dash.LAUNCH";
+    /** Ponowne uruchomienie po zerwanym polaczeniu z autem (zleca je sama aplikacja). */
+    static final String RESTART = "pl.fifisensor.dash.RESTART";
     static final int MAX_BAD = 3;
 
     @Override
@@ -35,6 +37,11 @@ public class BootReceiver extends BroadcastReceiver {
             AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
             am.set(AlarmManager.ELAPSED_REALTIME_WAKEUP, SystemClock.elapsedRealtime() + c.autoDelay * 1000L,
                     PendingIntent.getBroadcast(ctx, 0, i, 0));
+        } else if (RESTART.equals(action)) {
+            if (MainActivity.opened) return;
+            Intent i = new Intent(ctx, MainActivity.class);
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            ctx.startActivity(i);
         } else if (LAUNCH.equals(action)) {
             // ktos juz otworzyl aplikacje recznie albo wylaczyl autostart w miedzyczasie
             if (c.autostart == 0 || MainActivity.opened) return;

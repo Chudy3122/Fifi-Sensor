@@ -295,6 +295,7 @@ final class Ui {
             int b = Renderer.hitSensorButton(x, y), pages = Renderer.infoPages(info().length);
             if (b == 0) sensorPage = Math.max(0, sensorPage - 1);
             else if (b == 1) sensorPage = Math.min(pages - 1, sensorPage + 1);
+            else if (b == 2) sensorPage = Renderer.nextSection(info(), sensorPage);
             return false;
         }
         int row = Renderer.hitRow(y), side = Renderer.hitSide(x);

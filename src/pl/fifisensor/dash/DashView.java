@@ -93,15 +93,36 @@ final class DashView extends View implements Ui.Host {
 
     @Override
     public String[] systemInfo() {
-        List<String> out = new ArrayList<String>();
+        List<String> raw = new ArrayList<String>();
+        long now = SystemClock.elapsedRealtime();
         int boots = prefs.getInt("boots", 0);
-        out.add("Autostart: sygnałów startu systemu " + boots + (boots == 0 ? " (jeszcze żadnego)"
-                : ", ostatni " + new Date(prefs.getLong("bootAt", 0)).toLocaleString()));
-        if (prefs.getBoolean("autoOff", false)) out.add("Autostart wyłączył się sam po 3 nieudanych startach");
-        out.add(drawN == 0 ? "Rysowanie: brak pomiaru, wróć na zegary" : "Rysowanie zegarów: średnio " + drawSum / drawN / 1000 + " ms, najdłużej "
+        raw.add("FifiSensor " + Probe.VERSION + "; radio działa " + now / 3600000 + " h " + now / 60000 % 60 + " min, uruchomienie radia nr " + boots);
+        raw.add(data.link(now));
+        raw.add(data.rate());
+        int restarts = prefs.getInt("restarts", 0);
+        if (restarts > 0) {
+            long ra = prefs.getLong("restartAt", 0);
+            raw.add("Restart aplikacji przez brak danych: " + restarts + " razy"
+                    + (ra > 0 && ra <= now ? ", ostatni " + (now - ra) / 60000 + " min temu" : ""));
+        }
+        raw.add("Autostart: " + (boots == 0 ? "sygnałów startu jeszcze nie było"
+                : "sygnałów startu " + boots + ", ostatni " + new Date(prefs.getLong("bootAt", 0)).toLocaleString()));
+        if (prefs.getBoolean("autoOff", false)) raw.add("Autostart wyłączył się sam po 3 nieudanych startach");
+        raw.add(drawN == 0 ? "Rysowanie: brak pomiaru, wróć na zegary" : "Rysowanie zegarów: średnio " + drawSum / drawN / 1000 + " ms, najdłużej "
                 + drawMax / 1000 + " ms; obrotomierz " + (ringN == 0 ? "-" : ringSum / ringN / 1000 + "." + ringSum / ringN % 1000 / 100) + " ms; ekran " + getWidth() + "x" + getHeight());
-        out.add(data.rate());
-        out.add(data.link(SystemClock.elapsedRealtime()));
+        raw.add(data.fuelInfo(now));
+        raw.add(data.gearInfo());
+        raw.add("--- Dziennik połączenia (najnowsze u góry, r = nr uruchomienia radia, czas od jego startu)");
+        String[] log = LinkLog.lines();
+        if (log.length == 0) raw.add("  pusty");
+        for (String s : log) raw.add("  " + s);
+        raw.add("--- Czujniki na żywo");
+        data.table(raw, now);
+        List<String> out = new ArrayList<String>();
+        for (String s : raw) {
+            if (s.length() <= Probe.WIDTH) out.add(s);
+            else Probe.wrap(out, "", s, 4);
+        }
         for (String s : probe) out.add(s);
         return out.toArray(new String[out.size()]);
     }
